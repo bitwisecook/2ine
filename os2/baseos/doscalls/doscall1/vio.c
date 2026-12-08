@@ -34,11 +34,58 @@ static uint16 vio_curx, vio_cury;
 static uint16 vio_hostw, vio_hosth;
 static uint16 vio_codepage = CODEPAGE_US;
 static VIOCURSORINFO vio_cursorinfo;
+/* Whether the mode is the terminal window's size, and so changes with it. A
+   mode set to another size stays as the program set it. */
+static int vio_follows_host = 1;
+
+static void push_to_terminal(int y, int x, int numcells, const int commit);
+
+/* A text mode never changes under an OS/2 program, so the screen keeps its
+   size when the window changes: it is redrawn, clipped to a smaller window.
+   The program gets the window's new size when it next asks for the mode. */
+int vioTerminalResized(void)
+{
+    int width, height;
+    if (!vio_buffer || !lx_host_terminal_resized(&width, &height))
+        return 0;
+    vio_hostw = (uint16)width;
+    vio_hosth = (uint16)height;
+    push_to_terminal(0, 0, vio_scrw * vio_scrh, 0);
+    lx_host_terminal_cursor(vio_curx, vio_cury);
+    return 1;
+}
+
+/* Change the screen's size, keeping the cells both sizes have. */
+static int resize_screen(uint16 cols, uint16 rows)
+{
+    uint16 *buffer = malloc((size_t)cols * rows * sizeof(uint16));
+    if (!buffer)
+        return 0;
+    for (size_t i = 0; i < (size_t)cols * rows; i++)
+        buffer[i] = BLANK_CELL;
+    const uint16 keep_cols = cols < vio_scrw ? cols : vio_scrw;
+    const uint16 keep_rows = rows < vio_scrh ? rows : vio_scrh;
+    for (uint16 y = 0; y < keep_rows; y++)
+        memcpy(buffer + (size_t)y * cols, vio_buffer + (size_t)y * vio_scrw,
+               keep_cols * sizeof(uint16));
+    free(vio_buffer);
+    vio_buffer = buffer;
+    vio_scrw = cols;
+    vio_scrh = rows;
+    if (vio_curx >= cols)
+        vio_curx = (uint16)(cols - 1);
+    if (vio_cury >= rows)
+        vio_cury = (uint16)(rows - 1);
+    return 1;
+}
 
 static int open_terminal(void)
 {
     if (vio_buffer != NULL)
+    {
+        vioTerminalResized();
         return 1;
+    }
 
     int scrh, scrw;
     if (!lx_host_terminal_open(&scrw, &scrh))
@@ -84,6 +131,7 @@ static void close_terminal(void)
     free(vio_buffer);
     vio_buffer = NULL;
     vio_curx = vio_cury = vio_scrw = vio_scrh = 0;
+    vio_follows_host = 1;
 }
 
 static inline void commit_terminal(void)
@@ -159,6 +207,7 @@ APIRET16 VioSetMode(PVIOMODEINFO info, HVIO hvio)
     vio_scrw = cols;
     vio_scrh = rows;
     vio_curx = vio_cury = 0;
+    vio_follows_host = cols == vio_hostw && rows == vio_hosth;
     push_to_terminal(0, 0, cols * rows, 1);
     return NO_ERROR;
 }
@@ -250,6 +299,12 @@ APIRET16 VioGetMode(PVIOMODEINFO pvioModeInfo, HVIO hvio)
 
     else if (!open_terminal())
         return ERROR_VIO_INVALID_HANDLE;
+
+    /* A program asking for the mode lays its screen out afresh: this is where
+       it takes on the window's current size. */
+    if (vio_follows_host && (vio_scrw != vio_hostw || vio_scrh != vio_hosth) &&
+        resize_screen(vio_hostw, vio_hosth))
+        push_to_terminal(0, 0, vio_scrw * vio_scrh, 1);
 
     USHORT count =
         pvioModeInfo->cb < sizeof(*pvioModeInfo) ? pvioModeInfo->cb : sizeof(*pvioModeInfo);
@@ -563,6 +618,67 @@ APIRET16 VioWrtNCell(PBYTE pCell, USHORT cb, USHORT usRow, USHORT usColumn, HVIO
     push_to_terminal(usRow, usColumn, cb, 1);
 
     return NO_ERROR;
+}
+
+APIRET16 VioWrtNAttr(PBYTE pAttr, USHORT cb, USHORT usRow, USHORT usColumn, HVIO hvio)
+{
+    TRACE_NATIVE("VioWrtNAttr(%p, %u, %u, %u, %u)", pAttr, (uint)cb, (uint)usRow, (uint)usColumn,
+                 (uint)hvio);
+
+    if (hvio != 0)
+        return ERROR_VIO_INVALID_HANDLE;
+    else if (!open_terminal())
+        return ERROR_VIO_INVALID_HANDLE;
+    else if (usRow >= vio_scrh)
+        return ERROR_VIO_ROW;
+    else if (usColumn >= vio_scrw)
+        return ERROR_VIO_COL;
+
+    /* The characters stay; only the attribute byte of each cell changes. */
+    const uint16 attribute = (uint16)(*pAttr << 8);
+    uint16 *dst = vio_buffer + ((usRow * vio_scrw) + usColumn);
+    const uint32 avail = (((vio_scrh - usRow) * vio_scrw) - usColumn);
+    if (((uint32)cb) > avail)
+        cb = (USHORT)avail;
+
+    for (uint32 i = 0; i < cb; i++, dst++)
+        *dst = (uint16)((*dst & ~CELL_ATTRIBUTE_MASK) | attribute);
+
+    push_to_terminal(usRow, usColumn, cb, 1);
+
+    return NO_ERROR;
+}
+
+/* ANSI sequences in VioWrtTty output are not interpreted, so the state that
+   VioGetAnsi reports stays off whichever value is requested. */
+APIRET16 VioSetAnsi(USHORT fAnsi, HVIO hvio)
+{
+    TRACE_NATIVE("VioSetAnsi(%u, %u)", (uint)fAnsi, (uint)hvio);
+    if (hvio)
+        return ERROR_VIO_INVALID_HANDLE;
+    if (fAnsi > 1)
+        return ERROR_VIO_INVALID_PARMS;
+    return NO_ERROR;
+}
+
+/* The host terminal has no border and draws attribute bit 7 its own way, so
+   the overscan and blink/intensity requests are accepted without effect. The
+   palette request is not supported. */
+APIRET16 VioSetState(PVOID pState, HVIO hvio)
+{
+    TRACE_NATIVE("VioSetState(%p, %u)", pState, (uint)hvio);
+    if (hvio)
+        return ERROR_VIO_INVALID_HANDLE;
+    const VIOINTENSITY *state = pState;
+    if (!state || state->cb < 2 * sizeof(USHORT))
+        return ERROR_VIO_INVALID_LENGTH;
+    if (state->type == VIO_STATE_INTENSITY)
+    {
+        if (state->cb < sizeof(VIOINTENSITY))
+            return ERROR_VIO_INVALID_LENGTH;
+        return state->fs > 1 ? ERROR_VIO_INVALID_PARMS : NO_ERROR;
+    }
+    return state->type == VIO_STATE_OVERSCAN ? NO_ERROR : ERROR_VIO_INVALID_PARMS;
 }
 
 LX_NATIVE_DESTRUCTOR(vio)

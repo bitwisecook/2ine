@@ -1355,6 +1355,25 @@
         "nullable": false
       }
     ],
+    "VioWrtNAttr": [
+      {
+        "name": "pAttr",
+        "size": "1",
+        "permissions": 1,
+        "kind": "copy",
+        "nullable": false
+      }
+    ],
+    "VioSetAnsi": [],
+    "VioSetState": [
+      {
+        "name": "pState",
+        "size": "38",
+        "permissions": 1,
+        "kind": "struct16",
+        "nullable": false
+      }
+    ],
     "VioGetMode": [
       {
         "name": "pvioModeInfo",
@@ -1478,6 +1497,15 @@
         "nullable": false
       }
     ],
+    "KbdXlate": [
+      {
+        "name": "pkbdtrans",
+        "size": "18",
+        "permissions": 3,
+        "kind": "copy",
+        "nullable": false
+      }
+    ],
     "KbdSetCp": [],
     "KbdFlushBuffer": [],
     "KbdGetCp": [
@@ -1494,6 +1522,85 @@
         "name": "pkbci",
         "size": "10",
         "permissions": 2,
+        "kind": "copy",
+        "nullable": false
+      }
+    ],
+    "MouOpen": [
+      {
+        "name": "pszDvrName",
+        "size": "260",
+        "permissions": 1,
+        "kind": "string",
+        "nullable": true
+      },
+      {
+        "name": "phmou",
+        "size": "2",
+        "permissions": 2,
+        "kind": "copy",
+        "nullable": false
+      }
+    ],
+    "MouClose": [],
+    "MouFlushQue": [],
+    "MouGetNumQueEl": [
+      {
+        "name": "qmouqi",
+        "size": "4",
+        "permissions": 2,
+        "kind": "copy",
+        "nullable": false
+      }
+    ],
+    "MouSetEventMask": [
+      {
+        "name": "pfsEvents",
+        "size": "2",
+        "permissions": 1,
+        "kind": "copy",
+        "nullable": false
+      }
+    ],
+    "MouSetScaleFact": [
+      {
+        "name": "pmouscf",
+        "size": "4",
+        "permissions": 1,
+        "kind": "copy",
+        "nullable": false
+      }
+    ],
+    "MouRemovePtr": [
+      {
+        "name": "pmourtRect",
+        "size": "8",
+        "permissions": 1,
+        "kind": "copy",
+        "nullable": false
+      }
+    ],
+    "MouGetPtrPos": [
+      {
+        "name": "pmouLoc",
+        "size": "4",
+        "permissions": 2,
+        "kind": "copy",
+        "nullable": false
+      }
+    ],
+    "MouReadEventQue": [
+      {
+        "name": "pmouevEvent",
+        "size": "10",
+        "permissions": 2,
+        "kind": "copy",
+        "nullable": false
+      },
+      {
+        "name": "pfWait",
+        "size": "2",
+        "permissions": 1,
         "kind": "copy",
         "nullable": false
       }

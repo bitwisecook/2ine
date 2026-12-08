@@ -71,6 +71,7 @@ extern "C"
     typedef HANDLE TID, *PTID;
     typedef SHANDLE HVIO, *PHVIO;
     typedef SHANDLE HKBD, *PHKBD;
+    typedef SHANDLE HMOU, *PHMOU;
 
     typedef PCHAR PSZ;
     typedef PCHAR PCH;

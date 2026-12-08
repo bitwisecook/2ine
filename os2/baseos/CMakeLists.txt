@@ -9,6 +9,7 @@ twoine_os2_dll(
     doscalls/doscall1/info_blocks.c
     doscalls/doscall1/kbd.c
     doscalls/doscall1/libpath.c
+    doscalls/doscall1/mou.c
     doscalls/doscall1/msg.c
     doscalls/doscall1/must_complete.c
     doscalls/doscall1/nls.c
@@ -66,6 +67,7 @@ twoine_os2_dll(nls nls/module.c)
 twoine_os2_dll(quecalls quecalls/module.c)
 twoine_os2_dll(viocalls viocalls/module.c)
 twoine_os2_dll(kbdcalls kbdcalls/module.c)
+twoine_os2_dll(moucalls moucalls/module.c)
 twoine_os2_dll(sesmgr sesmgr/module.c)
 if(TWOINE_NATIVE_LOADER)
     twoine_add_native_abi(doscalls doscalls)

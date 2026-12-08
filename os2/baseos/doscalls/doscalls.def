@@ -261,6 +261,15 @@ EXPORTS
     Dos16SetSession               @699
     Dos16StartSession             @702
     Dos16SMPMPresent              @712
+    MouFlushQue                   @725
+    MouClose                      @727
+    MouSetScaleFact               @729
+    MouGetNumQueEl                @730
+    MouSetEventMask               @733
+    MouOpen                       @734
+    MouRemovePtr                  @735
+    MouGetPtrPos                  @736
+    MouReadEventQue               @737
     KbdGetCp                      @747
     KbdCharIn                     @748
     KbdSetCp                      @749
@@ -268,8 +277,10 @@ EXPORTS
     KbdGetStatus                  @754
     KbdSetStatus                  @755
     KbdFlushBuffer                @757
+    KbdXlate                      @758
     KbdPeek                       @766
     VioGetAnsi                    @772
+    VioSetAnsi                    @774
     VioScrollUp                   @776
     VioGetCurPos                  @778
     VioWrtCellStr                 @779
@@ -278,6 +289,7 @@ EXPORTS
     VioGetMode                    @790
     VioSetMode                    @791
     VioReadCellStr                @793
+    VioWrtNAttr                   @795
     VioGetCurType                 @796
     VioReadCharStr                @799
     VioGetBuf                     @800
@@ -287,6 +299,7 @@ EXPORTS
     VioGetConfig                  @814
     VioScrollDn                   @815
     VioWrtCharStrAtt              @816
+    VioSetState                   @819
     VioWrtNCell                   @820
     DosSetExtLIBPATH              @873
     DosQueryExtLIBPATH            @874

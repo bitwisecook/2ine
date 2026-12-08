@@ -37,7 +37,7 @@ POLICIES32 = "os2/include/private/api32.json"
 # Each DLL directory holds its definition, bindings.h and generated/<dll>-lx.h.
 BINDINGS = "bindings.h"
 
-TYPE_SIZES = {"LONG": 4, "ULONG": 4, "SHORT": 2, "USHORT": 2, "HVIO": 2, "HKBD": 2}
+TYPE_SIZES = {"LONG": 4, "ULONG": 4, "SHORT": 2, "USHORT": 2, "HVIO": 2, "HKBD": 2, "HMOU": 2}
 
 
 @dataclass(frozen=True)

@@ -2134,6 +2134,128 @@ __abi_done:
     return __abi_result;
 }
 
+static uint32 bridge16to32_MouFlushQue(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HMOU, hmou);
+    return MouFlushQue(hmou);
+}
+
+static uint32 bridge16to32_MouClose(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HMOU, hmou);
+    return MouClose(hmou);
+}
+
+static uint32 bridge16to32_MouSetScaleFact(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HMOU, hmou);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PSCALEFACT, pmouscf);
+    LxGuestArgument __abi_args[1] = {0};
+    uint32 __abi_result = ERROR_INVALID_PARAMETER;
+    int __abi_copy = 0;
+    if (!lx_guest_argument_far(GProcessState.execution, pmouscf_guest, 4, 1, 0, 0, &__abi_args[0])) goto __abi_done;
+    pmouscf = (PSCALEFACT) __abi_args[0].host;
+    __abi_result = MouSetScaleFact(pmouscf, hmou);
+    __abi_copy = 1;
+__abi_done:
+    lx_guest_argument_finish(&__abi_args[0], __abi_copy);
+    return __abi_result;
+}
+
+static uint32 bridge16to32_MouGetNumQueEl(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HMOU, hmou);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PMOUQUEINFO, qmouqi);
+    LxGuestArgument __abi_args[1] = {0};
+    uint32 __abi_result = ERROR_INVALID_PARAMETER;
+    int __abi_copy = 0;
+    if (!lx_guest_argument_far(GProcessState.execution, qmouqi_guest, 4, 2, 0, 0, &__abi_args[0])) goto __abi_done;
+    qmouqi = (PMOUQUEINFO) __abi_args[0].host;
+    __abi_result = MouGetNumQueEl(qmouqi, hmou);
+    __abi_copy = 1;
+__abi_done:
+    lx_guest_argument_finish(&__abi_args[0], __abi_copy);
+    return __abi_result;
+}
+
+static uint32 bridge16to32_MouSetEventMask(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HMOU, hmou);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PUSHORT, pfsEvents);
+    LxGuestArgument __abi_args[1] = {0};
+    uint32 __abi_result = ERROR_INVALID_PARAMETER;
+    int __abi_copy = 0;
+    if (!lx_guest_argument_far(GProcessState.execution, pfsEvents_guest, 2, 1, 0, 0, &__abi_args[0])) goto __abi_done;
+    pfsEvents = (PUSHORT) __abi_args[0].host;
+    __abi_result = MouSetEventMask(pfsEvents, hmou);
+    __abi_copy = 1;
+__abi_done:
+    lx_guest_argument_finish(&__abi_args[0], __abi_copy);
+    return __abi_result;
+}
+
+static uint32 bridge16to32_MouOpen(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PHMOU, phmou);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PSZ, pszDvrName);
+    LxGuestArgument __abi_args[2] = {0};
+    uint32 __abi_result = ERROR_INVALID_PARAMETER;
+    int __abi_copy = 0;
+    if (!lx_guest_argument_strings(GProcessState.execution, pszDvrName_guest, 1, 260, 1, &__abi_args[0])) goto __abi_done;
+    pszDvrName = (PSZ) __abi_args[0].host;
+    if (!lx_guest_argument_far(GProcessState.execution, phmou_guest, 2, 2, 0, 0, &__abi_args[1])) goto __abi_done;
+    phmou = (PHMOU) __abi_args[1].host;
+    __abi_result = MouOpen(pszDvrName, phmou);
+    __abi_copy = 1;
+__abi_done:
+    lx_guest_argument_finish(&__abi_args[0], __abi_copy);
+    lx_guest_argument_finish(&__abi_args[1], __abi_copy);
+    return __abi_result;
+}
+
+static uint32 bridge16to32_MouRemovePtr(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HMOU, hmou);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PNOPTRRECT, pmourtRect);
+    LxGuestArgument __abi_args[1] = {0};
+    uint32 __abi_result = ERROR_INVALID_PARAMETER;
+    int __abi_copy = 0;
+    if (!lx_guest_argument_far(GProcessState.execution, pmourtRect_guest, 8, 1, 0, 0, &__abi_args[0])) goto __abi_done;
+    pmourtRect = (PNOPTRRECT) __abi_args[0].host;
+    __abi_result = MouRemovePtr(pmourtRect, hmou);
+    __abi_copy = 1;
+__abi_done:
+    lx_guest_argument_finish(&__abi_args[0], __abi_copy);
+    return __abi_result;
+}
+
+static uint32 bridge16to32_MouGetPtrPos(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HMOU, hmou);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PPTRLOC, pmouLoc);
+    LxGuestArgument __abi_args[1] = {0};
+    uint32 __abi_result = ERROR_INVALID_PARAMETER;
+    int __abi_copy = 0;
+    if (!lx_guest_argument_far(GProcessState.execution, pmouLoc_guest, 4, 2, 0, 0, &__abi_args[0])) goto __abi_done;
+    pmouLoc = (PPTRLOC) __abi_args[0].host;
+    __abi_result = MouGetPtrPos(pmouLoc, hmou);
+    __abi_copy = 1;
+__abi_done:
+    lx_guest_argument_finish(&__abi_args[0], __abi_copy);
+    return __abi_result;
+}
+
+static uint32 bridge16to32_MouReadEventQue(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HMOU, hmou);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PUSHORT, pfWait);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PMOUEVENTINFO, pmouevEvent);
+    LxGuestArgument __abi_args[2] = {0};
+    uint32 __abi_result = ERROR_INVALID_PARAMETER;
+    int __abi_copy = 0;
+    if (!lx_guest_argument_far(GProcessState.execution, pmouevEvent_guest, 10, 2, 0, 0, &__abi_args[0])) goto __abi_done;
+    pmouevEvent = (PMOUEVENTINFO) __abi_args[0].host;
+    if (!lx_guest_argument_far(GProcessState.execution, pfWait_guest, 2, 1, 0, 0, &__abi_args[1])) goto __abi_done;
+    pfWait = (PUSHORT) __abi_args[1].host;
+    __abi_result = MouReadEventQue(pmouevEvent, pfWait, hmou);
+    __abi_copy = 1;
+__abi_done:
+    lx_guest_argument_finish(&__abi_args[0], __abi_copy);
+    lx_guest_argument_finish(&__abi_args[1], __abi_copy);
+    return __abi_result;
+}
+
 static uint32 bridge16to32_KbdGetCp(uint8 *args) {
     LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HKBD, hkbd);
     LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PUSHORT, codepage);
@@ -2228,6 +2350,21 @@ static uint32 bridge16to32_KbdFlushBuffer(uint8 *args) {
     return KbdFlushBuffer(hkbd);
 }
 
+static uint32 bridge16to32_KbdXlate(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HKBD, hkbd);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PKBDTRANS, pkbdtrans);
+    LxGuestArgument __abi_args[1] = {0};
+    uint32 __abi_result = ERROR_INVALID_PARAMETER;
+    int __abi_copy = 0;
+    if (!lx_guest_argument_far(GProcessState.execution, pkbdtrans_guest, 18, 3, 0, 0, &__abi_args[0])) goto __abi_done;
+    pkbdtrans = (PKBDTRANS) __abi_args[0].host;
+    __abi_result = KbdXlate(pkbdtrans, hkbd);
+    __abi_copy = 1;
+__abi_done:
+    lx_guest_argument_finish(&__abi_args[0], __abi_copy);
+    return __abi_result;
+}
+
 static uint32 bridge16to32_KbdPeek(uint8 *args) {
     LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HKBD, hkbd);
     LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PKBDKEYINFO, pkbci);
@@ -2256,6 +2393,12 @@ static uint32 bridge16to32_VioGetAnsi(uint8 *args) {
 __abi_done:
     lx_guest_argument_finish(&__abi_args[0], __abi_copy);
     return __abi_result;
+}
+
+static uint32 bridge16to32_VioSetAnsi(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HVIO, hvio);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(USHORT, fAnsi);
+    return VioSetAnsi(fAnsi, hvio);
 }
 
 static uint32 bridge16to32_VioScrollUp(uint8 *args) {
@@ -2405,6 +2548,24 @@ __abi_done:
     return __abi_result;
 }
 
+static uint32 bridge16to32_VioWrtNAttr(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HVIO, hvio);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(USHORT, usColumn);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(USHORT, usRow);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(USHORT, cb);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PBYTE, pAttr);
+    LxGuestArgument __abi_args[1] = {0};
+    uint32 __abi_result = ERROR_INVALID_PARAMETER;
+    int __abi_copy = 0;
+    if (!lx_guest_argument_far(GProcessState.execution, pAttr_guest, 1, 1, 0, 0, &__abi_args[0])) goto __abi_done;
+    pAttr = (PBYTE) __abi_args[0].host;
+    __abi_result = VioWrtNAttr(pAttr, cb, usRow, usColumn, hvio);
+    __abi_copy = 1;
+__abi_done:
+    lx_guest_argument_finish(&__abi_args[0], __abi_copy);
+    return __abi_result;
+}
+
 static uint32 bridge16to32_VioGetCurType(uint8 *args) {
     LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HVIO, hvio);
     LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PVIOCURSORINFO, pvioCursorInfo);
@@ -2551,6 +2712,29 @@ static uint32 bridge16to32_VioWrtCharStrAtt(uint8 *args) {
 __abi_done:
     lx_guest_argument_finish(&__abi_args[0], __abi_copy);
     lx_guest_argument_finish(&__abi_args[1], __abi_copy);
+    return __abi_result;
+}
+
+static uint32 bridge16to32_VioSetState(uint8 *args) {
+    LX_NATIVE_MODULE_16BIT_BRIDGE_ARG(HVIO, hvio);
+    LX_NATIVE_MODULE_16BIT_BRIDGE_PTRARG(PVOID, pState);
+    LxGuestArgument __abi_args[1] = {0};
+    uint32 __abi_result = ERROR_INVALID_PARAMETER;
+    int __abi_copy = 0;
+    {
+        LxGuestArgument __abi_prefix = {0};
+        if (!lx_guest_argument_far(GProcessState.execution, pState_guest, 2, 1, 0, 0, &__abi_prefix)) goto __abi_done;
+        size_t __abi_size = lx_guest_load_u16(__abi_prefix.host);
+        lx_guest_argument_finish(&__abi_prefix, 0);
+        if (__abi_size < 2) __abi_size = 2;
+        if (__abi_size > (38)) __abi_size = (38);
+        if (!lx_guest_argument_far(GProcessState.execution, pState_guest, __abi_size, 1, 0, 0, &__abi_args[0])) goto __abi_done;
+    }
+    pState = (PVOID) __abi_args[0].host;
+    __abi_result = VioSetState(pState, hvio);
+    __abi_copy = 1;
+__abi_done:
+    lx_guest_argument_finish(&__abi_args[0], __abi_copy);
     return __abi_result;
 }
 
@@ -2713,6 +2897,15 @@ LX_NATIVE_MODULE_16BIT_SUPPORT()
     LX_NATIVE_MODULE_16BIT_API(Dos16SetSession)
     LX_NATIVE_MODULE_16BIT_API(Dos16StartSession)
     LX_NATIVE_MODULE_16BIT_API(Dos16SMPMPresent)
+    LX_NATIVE_MODULE_16BIT_API(MouFlushQue)
+    LX_NATIVE_MODULE_16BIT_API(MouClose)
+    LX_NATIVE_MODULE_16BIT_API(MouSetScaleFact)
+    LX_NATIVE_MODULE_16BIT_API(MouGetNumQueEl)
+    LX_NATIVE_MODULE_16BIT_API(MouSetEventMask)
+    LX_NATIVE_MODULE_16BIT_API(MouOpen)
+    LX_NATIVE_MODULE_16BIT_API(MouRemovePtr)
+    LX_NATIVE_MODULE_16BIT_API(MouGetPtrPos)
+    LX_NATIVE_MODULE_16BIT_API(MouReadEventQue)
     LX_NATIVE_MODULE_16BIT_API(KbdGetCp)
     LX_NATIVE_MODULE_16BIT_API(KbdCharIn)
     LX_NATIVE_MODULE_16BIT_API(KbdSetCp)
@@ -2720,8 +2913,10 @@ LX_NATIVE_MODULE_16BIT_SUPPORT()
     LX_NATIVE_MODULE_16BIT_API(KbdGetStatus)
     LX_NATIVE_MODULE_16BIT_API(KbdSetStatus)
     LX_NATIVE_MODULE_16BIT_API(KbdFlushBuffer)
+    LX_NATIVE_MODULE_16BIT_API(KbdXlate)
     LX_NATIVE_MODULE_16BIT_API(KbdPeek)
     LX_NATIVE_MODULE_16BIT_API(VioGetAnsi)
+    LX_NATIVE_MODULE_16BIT_API(VioSetAnsi)
     LX_NATIVE_MODULE_16BIT_API(VioScrollUp)
     LX_NATIVE_MODULE_16BIT_API(VioGetCurPos)
     LX_NATIVE_MODULE_16BIT_API(VioWrtCellStr)
@@ -2730,6 +2925,7 @@ LX_NATIVE_MODULE_16BIT_SUPPORT()
     LX_NATIVE_MODULE_16BIT_API(VioGetMode)
     LX_NATIVE_MODULE_16BIT_API(VioSetMode)
     LX_NATIVE_MODULE_16BIT_API(VioReadCellStr)
+    LX_NATIVE_MODULE_16BIT_API(VioWrtNAttr)
     LX_NATIVE_MODULE_16BIT_API(VioGetCurType)
     LX_NATIVE_MODULE_16BIT_API(VioReadCharStr)
 #if !TWOINE_PORTABLE_LOADER
@@ -2741,6 +2937,7 @@ LX_NATIVE_MODULE_16BIT_SUPPORT()
     LX_NATIVE_MODULE_16BIT_API(VioGetConfig)
     LX_NATIVE_MODULE_16BIT_API(VioScrollDn)
     LX_NATIVE_MODULE_16BIT_API(VioWrtCharStrAtt)
+    LX_NATIVE_MODULE_16BIT_API(VioSetState)
     LX_NATIVE_MODULE_16BIT_API(VioWrtNCell)
     LX_NATIVE_MODULE_16BIT_API(Dos16SetExtLIBPATH)
     LX_NATIVE_MODULE_16BIT_API(Dos16QueryExtLIBPATH)
@@ -2863,6 +3060,15 @@ static int init16_doscalls(void) {
         LX_NATIVE_INIT_16BIT_BRIDGE(Dos16SetSession, 6)
         LX_NATIVE_INIT_16BIT_BRIDGE(Dos16StartSession, 12)
         LX_NATIVE_INIT_16BIT_BRIDGE(Dos16SMPMPresent, 4)
+        LX_NATIVE_INIT_16BIT_BRIDGE(MouFlushQue, 2)
+        LX_NATIVE_INIT_16BIT_BRIDGE(MouClose, 2)
+        LX_NATIVE_INIT_16BIT_BRIDGE(MouSetScaleFact, 6)
+        LX_NATIVE_INIT_16BIT_BRIDGE(MouGetNumQueEl, 6)
+        LX_NATIVE_INIT_16BIT_BRIDGE(MouSetEventMask, 6)
+        LX_NATIVE_INIT_16BIT_BRIDGE(MouOpen, 8)
+        LX_NATIVE_INIT_16BIT_BRIDGE(MouRemovePtr, 6)
+        LX_NATIVE_INIT_16BIT_BRIDGE(MouGetPtrPos, 6)
+        LX_NATIVE_INIT_16BIT_BRIDGE(MouReadEventQue, 10)
         LX_NATIVE_INIT_16BIT_BRIDGE(KbdGetCp, 10)
         LX_NATIVE_INIT_16BIT_BRIDGE(KbdCharIn, 8)
         LX_NATIVE_INIT_16BIT_BRIDGE(KbdSetCp, 6)
@@ -2870,8 +3076,10 @@ static int init16_doscalls(void) {
         LX_NATIVE_INIT_16BIT_BRIDGE(KbdGetStatus, 6)
         LX_NATIVE_INIT_16BIT_BRIDGE(KbdSetStatus, 6)
         LX_NATIVE_INIT_16BIT_BRIDGE(KbdFlushBuffer, 2)
+        LX_NATIVE_INIT_16BIT_BRIDGE(KbdXlate, 6)
         LX_NATIVE_INIT_16BIT_BRIDGE(KbdPeek, 6)
         LX_NATIVE_INIT_16BIT_BRIDGE(VioGetAnsi, 6)
+        LX_NATIVE_INIT_16BIT_BRIDGE(VioSetAnsi, 4)
         LX_NATIVE_INIT_16BIT_BRIDGE(VioScrollUp, 16)
         LX_NATIVE_INIT_16BIT_BRIDGE(VioGetCurPos, 10)
         LX_NATIVE_INIT_16BIT_BRIDGE(VioWrtCellStr, 12)
@@ -2880,6 +3088,7 @@ static int init16_doscalls(void) {
         LX_NATIVE_INIT_16BIT_BRIDGE(VioGetMode, 6)
         LX_NATIVE_INIT_16BIT_BRIDGE(VioSetMode, 6)
         LX_NATIVE_INIT_16BIT_BRIDGE(VioReadCellStr, 14)
+        LX_NATIVE_INIT_16BIT_BRIDGE(VioWrtNAttr, 12)
         LX_NATIVE_INIT_16BIT_BRIDGE(VioGetCurType, 6)
         LX_NATIVE_INIT_16BIT_BRIDGE(VioReadCharStr, 14)
 #if !TWOINE_PORTABLE_LOADER
@@ -2891,6 +3100,7 @@ static int init16_doscalls(void) {
         LX_NATIVE_INIT_16BIT_BRIDGE(VioGetConfig, 8)
         LX_NATIVE_INIT_16BIT_BRIDGE(VioScrollDn, 16)
         LX_NATIVE_INIT_16BIT_BRIDGE(VioWrtCharStrAtt, 16)
+        LX_NATIVE_INIT_16BIT_BRIDGE(VioSetState, 6)
         LX_NATIVE_INIT_16BIT_BRIDGE(VioWrtNCell, 12)
         LX_NATIVE_INIT_16BIT_BRIDGE(Dos16SetExtLIBPATH, 8)
         LX_NATIVE_INIT_16BIT_BRIDGE(Dos16QueryExtLIBPATH, 8)
@@ -3602,6 +3812,15 @@ LX_NATIVE_MODULE_INIT({
     LX_NATIVE_EXPORT16(Dos16SetSession, 699),
     LX_NATIVE_EXPORT16(Dos16StartSession, 702),
     LX_NATIVE_EXPORT16(Dos16SMPMPresent, 712),
+    LX_NATIVE_EXPORT16(MouFlushQue, 725),
+    LX_NATIVE_EXPORT16(MouClose, 727),
+    LX_NATIVE_EXPORT16(MouSetScaleFact, 729),
+    LX_NATIVE_EXPORT16(MouGetNumQueEl, 730),
+    LX_NATIVE_EXPORT16(MouSetEventMask, 733),
+    LX_NATIVE_EXPORT16(MouOpen, 734),
+    LX_NATIVE_EXPORT16(MouRemovePtr, 735),
+    LX_NATIVE_EXPORT16(MouGetPtrPos, 736),
+    LX_NATIVE_EXPORT16(MouReadEventQue, 737),
     LX_NATIVE_EXPORT16(KbdGetCp, 747),
     LX_NATIVE_EXPORT16(KbdCharIn, 748),
     LX_NATIVE_EXPORT16(KbdSetCp, 749),
@@ -3609,8 +3828,10 @@ LX_NATIVE_MODULE_INIT({
     LX_NATIVE_EXPORT16(KbdGetStatus, 754),
     LX_NATIVE_EXPORT16(KbdSetStatus, 755),
     LX_NATIVE_EXPORT16(KbdFlushBuffer, 757),
+    LX_NATIVE_EXPORT16(KbdXlate, 758),
     LX_NATIVE_EXPORT16(KbdPeek, 766),
     LX_NATIVE_EXPORT16(VioGetAnsi, 772),
+    LX_NATIVE_EXPORT16(VioSetAnsi, 774),
     LX_NATIVE_EXPORT16(VioScrollUp, 776),
     LX_NATIVE_EXPORT16(VioGetCurPos, 778),
     LX_NATIVE_EXPORT16(VioWrtCellStr, 779),
@@ -3619,6 +3840,7 @@ LX_NATIVE_MODULE_INIT({
     LX_NATIVE_EXPORT16(VioGetMode, 790),
     LX_NATIVE_EXPORT16(VioSetMode, 791),
     LX_NATIVE_EXPORT16(VioReadCellStr, 793),
+    LX_NATIVE_EXPORT16(VioWrtNAttr, 795),
     LX_NATIVE_EXPORT16(VioGetCurType, 796),
     LX_NATIVE_EXPORT16(VioReadCharStr, 799),
 #if !TWOINE_PORTABLE_LOADER
@@ -3630,6 +3852,7 @@ LX_NATIVE_MODULE_INIT({
     LX_NATIVE_EXPORT16(VioGetConfig, 814),
     LX_NATIVE_EXPORT16(VioScrollDn, 815),
     LX_NATIVE_EXPORT16(VioWrtCharStrAtt, 816),
+    LX_NATIVE_EXPORT16(VioSetState, 819),
     LX_NATIVE_EXPORT16(VioWrtNCell, 820),
     LX_NATIVE_EXPORT32(DosSetExtLIBPATH, 873),
     LX_NATIVE_EXPORT32(DosQueryExtLIBPATH, 874),

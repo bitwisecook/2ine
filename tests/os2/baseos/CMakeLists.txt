@@ -24,7 +24,10 @@ endif()
 if(TARGET doscalls)
     add_executable(twoine_console_compat_tests test_console_compat.c)
     twoine_application_target(twoine_console_compat_tests)
-    target_link_libraries(twoine_console_compat_tests PRIVATE 2ine ${CMAKE_DL_LIBS})
+    target_link_libraries(
+        twoine_console_compat_tests
+        PRIVATE 2ine Threads::Threads ${CMAKE_DL_LIBS}
+    )
     add_test(NAME console_compat COMMAND twoine_console_compat_tests $<TARGET_FILE:doscalls>)
     set_tests_properties(console_compat PROPERTIES TIMEOUT 20)
 endif()
