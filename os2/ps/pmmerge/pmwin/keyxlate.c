@@ -159,6 +159,15 @@ static unsigned cp437(uint32 point)
     return '?';
 }
 
+/* Post a key as the program gets it: translated by accelerators and menus. */
+static BOOL post_key(AnchorBlock *anchor, HWND window, MPARAM first, MPARAM second, ULONG time)
+{
+    QMSG message = {window, WM_CHAR, first, second, time, {0, 0}, 0};
+    if (lx_pm_translate_key(anchor, &message) && !message.msg)
+        return TRUE;
+    return postTimestampedMsg(anchor, message.hwnd, message.msg, message.mp1, message.mp2, time);
+}
+
 /* WM_CHAR carries the queue's code page, chosen with WinSetCp. */
 static unsigned queue_character(AnchorBlock *anchor, uint32 point)
 {
@@ -252,8 +261,8 @@ BOOL processKeyboardEvent(AnchorBlock *anchor, const LxHostEvent *event)
             }
             if (extra)
                 continue;
-            posted |= postTimestampedMsg(
-                anchor, window->hwnd, WM_CHAR,
+            posted |= post_key(
+                anchor, window->hwnd,
                 (MPARAM)(uintptr_t)(flags | KC_CHAR | (anchor->text_scancode ? KC_SCANCODE : 0) |
                                     (anchor->text_repeat ? KC_PREVDOWN : 0) | 1u << 16 |
                                     anchor->text_scancode << 24),
@@ -295,7 +304,7 @@ BOOL processKeyboardEvent(AnchorBlock *anchor, const LxHostEvent *event)
             ((flags & KC_CTRL ? navigation->control_character : navigation->character) << 8) |
             EXTENDED_KEY_PREFIX;
     BOOL posted =
-        postTimestampedMsg(anchor, window->hwnd, WM_CHAR,
+        post_key(anchor, window->hwnd,
                            (MPARAM)(uintptr_t)(flags | (key ? KC_VIRTUALKEY : KC_CHAR) |
                                                (scan ? KC_SCANCODE : 0) | 1u << 16 | scan << 24),
                            (MPARAM)(uintptr_t)parameter, (ULONG)event->timestamp);

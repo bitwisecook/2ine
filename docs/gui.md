@@ -78,7 +78,13 @@ Top-level windows use host decorations. Where the display server places
 windows itself (Wayland), the window manager moves a frame dragged by its guest
 title bar and sizes it by its guest sizing border, decides the maximized size,
 and a menu is a popup kept beside the window it drops from; the guest keeps a
-nominal position for such a window, since its real one is not reported. The supported subset includes menus,
+nominal position for such a window, since its real one is not reported.
+
+A key is translated before the program sees it: a frame's accelerator table
+turns it into a command, Alt with the mnemonic of a menu bar item opens that
+item, F10 or Alt alone enters the menu bar, and Alt+Space opens the system
+menu. Inside a menu the arrow keys, Enter, Esc and the items' mnemonics work.
+`WM_TRANSLATEACCEL` is not sent, so a window cannot decline the translation. The supported subset includes menus,
 accelerators, resource dialogs, file dialogs, entry/list/combo/spin controls,
 checkboxes, radio buttons, multiline entries, logical fonts, text output,
 memory DCs, bitmaps and clipping regions. System pointer shapes use host
