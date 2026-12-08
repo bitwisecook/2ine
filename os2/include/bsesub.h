@@ -45,6 +45,21 @@ extern "C"
         USHORT fsState;
     } KBDINFO, *PKBDINFO;
 
+    /* KbdXlate's record: a KBDKEYINFO followed by the translation state. */
+    typedef struct
+    {
+        UCHAR chChar;
+        UCHAR chScan;
+        UCHAR fbStatus;
+        UCHAR bNlsShift;
+        USHORT fsState;
+        ULONG time;
+        USHORT fsDD;
+        USHORT fsXlate;
+        USHORT fsShift;
+        USHORT sZero;
+    } KBDTRANS, *PKBDTRANS;
+
 #pragma pack(pop)
 
 /* KbdCharIn/KbdStringIn wait flags. */
@@ -63,7 +78,15 @@ extern "C"
 #define KEYBOARD_SHIFT_REPORT 0x0100
 
 /* KBDKEYINFO.fbStatus bits. */
+#define KBDTRF_EXTENDED_KEY_IN 0x02
 #define KBDTRF_FINAL_CHAR_IN 0x40
+
+/* KBDKEYINFO.fsState and KBDINFO.fsState shift bits. */
+#define KBDSTF_RIGHTSHIFT 0x0001
+#define KBDSTF_LEFTSHIFT 0x0002
+#define KBDSTF_CONTROL 0x0004
+#define KBDSTF_ALT 0x0008
+#define KBDSTF_CAPSLOCK_ON 0x0040
 
     OS2EXPORT APIRET16 OS2API16 KbdCharIn(PKBDKEYINFO pkbci, USHORT fWait, HKBD hkbd);
 
@@ -80,6 +103,81 @@ extern "C"
     OS2EXPORT APIRET16 OS2API16 KbdGetStatus(PKBDINFO pkbci, HKBD hkbd);
 
     OS2EXPORT APIRET16 OS2API16 KbdSetStatus(PKBDINFO pkbci, HKBD hkbd);
+
+    OS2EXPORT APIRET16 OS2API16 KbdXlate(PKBDTRANS pkbdtrans, HKBD hkbd);
+
+    /* INCL_MOU: mouse */
+
+#pragma pack(push, 2)
+
+    typedef struct
+    {
+        USHORT fs;
+        ULONG time;
+        SHORT row;
+        SHORT col;
+    } MOUEVENTINFO, *PMOUEVENTINFO;
+
+    typedef struct
+    {
+        USHORT cEvents;
+        USHORT cmaxEvents;
+    } MOUQUEINFO, *PMOUQUEINFO;
+
+    typedef struct
+    {
+        USHORT row;
+        USHORT col;
+    } PTRLOC, *PPTRLOC;
+
+    typedef struct
+    {
+        USHORT row;
+        USHORT col;
+        USHORT cRow;
+        USHORT cCol;
+    } NOPTRRECT, *PNOPTRRECT;
+
+    typedef struct
+    {
+        USHORT rowScale;
+        USHORT colScale;
+    } SCALEFACT, *PSCALEFACT;
+
+#pragma pack(pop)
+
+/* MOUEVENTINFO.fs and MouSetEventMask bits. An event with no bit set reports
+   that every button is up. */
+#define MOUSE_MOTION 0x0001
+#define MOUSE_MOTION_WITH_BN1_DOWN 0x0002
+#define MOUSE_BN1_DOWN 0x0004
+#define MOUSE_MOTION_WITH_BN2_DOWN 0x0008
+#define MOUSE_BN2_DOWN 0x0010
+#define MOUSE_MOTION_WITH_BN3_DOWN 0x0020
+#define MOUSE_BN3_DOWN 0x0040
+
+/* MouReadEventQue wait flags. */
+#define MOU_NOWAIT 0
+#define MOU_WAIT 1
+
+    OS2EXPORT APIRET16 OS2API16 MouOpen(PSZ pszDvrName, PHMOU phmou);
+
+    OS2EXPORT APIRET16 OS2API16 MouClose(HMOU hmou);
+
+    OS2EXPORT APIRET16 OS2API16 MouFlushQue(HMOU hmou);
+
+    OS2EXPORT APIRET16 OS2API16 MouGetNumQueEl(PMOUQUEINFO qmouqi, HMOU hmou);
+
+    OS2EXPORT APIRET16 OS2API16 MouSetEventMask(PUSHORT pfsEvents, HMOU hmou);
+
+    OS2EXPORT APIRET16 OS2API16 MouSetScaleFact(PSCALEFACT pmouscf, HMOU hmou);
+
+    OS2EXPORT APIRET16 OS2API16 MouRemovePtr(PNOPTRRECT pmourtRect, HMOU hmou);
+
+    OS2EXPORT APIRET16 OS2API16 MouGetPtrPos(PPTRLOC pmouLoc, HMOU hmou);
+
+    OS2EXPORT APIRET16 OS2API16 MouReadEventQue(PMOUEVENTINFO pmouevEvent, PUSHORT pfWait,
+                                                HMOU hmou);
 
     /* INCL_VIO: video */
 
@@ -221,6 +319,30 @@ extern "C"
 
     OS2EXPORT APIRET16 OS2API16 VioWrtNCell(PBYTE pCell, USHORT cb, USHORT usRow, USHORT usColumn,
                                             HVIO hvio);
+
+    OS2EXPORT APIRET16 OS2API16 VioWrtNAttr(PBYTE pAttr, USHORT cb, USHORT usRow, USHORT usColumn,
+                                            HVIO hvio);
+
+    OS2EXPORT APIRET16 OS2API16 VioSetAnsi(USHORT fAnsi, HVIO hvio);
+
+#pragma pack(push, 2)
+
+    /* VioSetState: every request record starts with its length and type. */
+    typedef struct
+    {
+        USHORT cb;
+        USHORT type;
+        USHORT fs;
+    } VIOINTENSITY, *PVIOINTENSITY;
+
+#pragma pack(pop)
+
+/* VioSetState request types. */
+#define VIO_STATE_PALETTE 0
+#define VIO_STATE_OVERSCAN 1
+#define VIO_STATE_INTENSITY 2
+
+    OS2EXPORT APIRET16 OS2API16 VioSetState(PVOID pState, HVIO hvio);
 
 #ifdef __cplusplus
 }

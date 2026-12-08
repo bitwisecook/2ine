@@ -123,6 +123,7 @@ OS2_FORWARDER_DLLS = {
     "os2/baseos/msg": "DOSCALLS",
     "os2/baseos/viocalls": "DOSCALLS",
     "os2/baseos/kbdcalls": "DOSCALLS",
+    "os2/baseos/moucalls": "DOSCALLS",
     "os2/ps/pmgre": "PMMERGE",
     "os2/ps/pmshapi": "PMMERGE",
     "os2/ps/pmwin": "PMMERGE",

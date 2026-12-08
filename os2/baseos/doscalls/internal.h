@@ -447,4 +447,7 @@ LX_PRIVATE void storeDateTime16(uint8 *data, FDATE date, FTIME time);
 LX_PRIVATE void neThreadCleanup(void *argument);
 LX_PRIVATE void *neThreadEntry(void *argument);
 LX_PRIVATE void destroyModuleResources(void);
+/* Redraw the text screen when the terminal's window changed size. Returns
+   whether it did: a keyboard or mouse wait the change interrupted resumes. */
+LX_PRIVATE int vioTerminalResized(void);
 #endif

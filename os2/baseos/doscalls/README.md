@@ -88,5 +88,6 @@ file has a descriptive name.
 | `doscall1/msg.c` | DOSCALL1 (`DOS32TRUEGETMESSAGE`, …) | Message files (MSG) |
 | `doscall1/vio.c` | DOSCALL1 (`VIOGETMODE`, …) | Vio (VIOCALLS) |
 | `doscall1/kbd.c` | DOSCALL1 (`KBDCHARIN`, …) | Kbd (KBDCALLS) |
+| `doscall1/mou.c` | DOSCALL1 (`MOUOPEN`, …; unit not verified) | Mou (MOUCALLS): the host terminal's mouse |
 | `guarded.c` | none | Handle-borrow and lock helpers shared by the units |
 | `module.c` | none | DLL entry, export table, DosFlatToSel/DosSelToFlat entries |

@@ -91,6 +91,19 @@ int resolveLxForwarders(LxModule *module)
         if (entry->indirect != LX_EXPORT_FORWARDER)
             continue;
         const LxExport *target = resolveExport(entry);
+        if (!target && module->nativelib)
+        {
+            /* A 2ine forwarder DLL lists every entry of its definition, but the
+               implementing library omits the entries its execution profile does
+               not bind (VioGetBuf in portable execution). Drop such an export:
+               the module then lacks that ordinal, as it lacks any other
+               unimplemented entry, and only a caller of it is affected. */
+            free(entry->addr);
+            memmove(entry, entry + 1, (module->num_exports - i - 1) * sizeof *entry);
+            module->num_exports--;
+            i--;
+            continue;
+        }
         if (!target)
         {
             fprintf(stderr, "Cannot resolve LX forwarder %s@%u\n", module->name,
