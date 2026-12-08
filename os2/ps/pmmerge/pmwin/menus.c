@@ -167,7 +167,7 @@ static LONG text_width(LxHostFont *font, const char *text)
     LONG width = 0;
     for (size_t i = 0; text && text[i]; i++)
     {
-        if (text[i] == '~' || text[i] == MENU_SHORTCUT_SEPARATOR)
+        if (text[i] == '~' || text[i] == MENU_SHORTCUT_SEPARATOR || text[i] == '\t')
             continue;
         int step = lx_host_font_advance(font, lx_pm_codepoint((uint8)text[i]));
         if (step > 0)
@@ -297,6 +297,16 @@ static void menu_select(Window *window, int index)
     WinInvalidateRect(window->hwnd, NULL, FALSE);
 }
 
+/* Whether the menu being opened was reached from the keyboard: its first
+   item is then selected, as there is no pointer to choose one. */
+static BOOL keyboard_menu;
+
+static BOOL menu_item_selectable(const PmMenuItem *item)
+{
+    return !(item->item.afAttribute & MIA_DISABLED) &&
+           !(item->item.afStyle & MENU_UNSELECTABLE_STYLES);
+}
+
 static void menu_open(Window *window, PmMenuItem *item)
 {
     Window *root = menu_root(window), *submenu = lx_pm_menu_window(item->item.hwndSubMenu);
@@ -329,6 +339,14 @@ static void menu_open(Window *window, PmMenuItem *item)
     WinSetWindowPos(submenu->hwnd, HWND_TOP, x, y, submenu->w, submenu->h,
                     SWP_MOVE | SWP_SIZE | SWP_SHOW);
     WinSetFocus(HWND_DESKTOP, submenu->hwnd);
+    submenu = lx_pm_menu_window(submenu->hwnd);
+    if (keyboard_menu && submenu)
+        for (size_t i = 0; i < submenu->menu->count; i++)
+            if (menu_item_selectable(&submenu->menu->items[i]))
+            {
+                menu_select(submenu, (int)i);
+                break;
+            }
 }
 
 static void menu_activate(Window *window, int index)
@@ -447,7 +465,9 @@ static void menu_paint(Window *window)
         rect.xLeft += MENU_TEXT_INSET;
         rect.xRight -= MENU_TEXT_INSET;
         const char *text = item->text ? item->text : "";
-        const char *shortcut = strchr(text, MENU_SHORTCUT_SEPARATOR);
+        /* A resource compiler stores the "\t" of a menu template as a tab. */
+        static const char separators[] = {MENU_SHORTCUT_SEPARATOR, '\t', 0};
+        const char *shortcut = strpbrk(text, separators);
         LONG count = shortcut ? (LONG)(shortcut - text) : (LONG)strlen(text);
         WinDrawText(ps, count, (PCH)text, &rect, foreground, background, DT_MNEMONIC | DT_VCENTER);
         if (shortcut)
@@ -535,6 +555,128 @@ static HWND parse_menu(HWND parent, HWND owner, const uint8 *bytes, size_t size,
 fail:
     WinDestroyWindow(handle);
     return 0;
+}
+
+static Window *frame_menu(Window *frame, ULONG id)
+{
+    for (Window *child = frame ? frame->children : NULL; child; child = child->sibling)
+        if (child->id == id && child->menu && (child->style & WS_VISIBLE))
+            return child;
+    return NULL;
+}
+
+/* The letter a key message carries: its character, or with Alt held, when
+   the host sends no text, the letter on the key. */
+static int key_letter(ULONG flags, ULONG parameter)
+{
+    static const char rows[][11] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+    static const uint8 first[] = {0x10, 0x1e, 0x2c};
+    unsigned character = parameter & 0xff, scan = flags >> 24;
+    if ((flags & KC_CHAR) && isalnum((int)character))
+        return toupper((int)character);
+    if (flags & KC_SCANCODE)
+    {
+        for (unsigned row = 0; row < 3; row++)
+            if (scan >= first[row] && scan < first[row] + strlen(rows[row]))
+                return toupper(rows[row][scan - first[row]]);
+        if (scan >= 0x02 && scan <= 0x0b)
+            return "1234567890"[scan - 0x02];
+    }
+    return 0;
+}
+
+/* Take the keyboard to a frame's menu: to the item at an index, opened if it
+   has a pulldown, or to the bar alone for a negative index. */
+static void menu_from_keyboard(Window *menu, int index)
+{
+    Window *root = menu_root(menu);
+    if (!root->menu->focus)
+        root->menu->focus = WinQueryFocus(HWND_DESKTOP);
+    keyboard_menu = TRUE;
+    if (index >= 0)
+        menu_activate(menu, index);
+    else
+    {
+        for (size_t i = 0; i < menu->menu->count; i++)
+            if (menu_item_selectable(&menu->menu->items[i]))
+            {
+                menu_select(menu, (int)i);
+                break;
+            }
+        WinSetFocus(HWND_DESKTOP, menu->hwnd);
+    }
+    keyboard_menu = FALSE;
+}
+
+/* What Presentation Manager does with a key before a program sees it: a
+   frame's accelerator table turns it into a command, and Alt with a menu
+   bar item's mnemonic, F10, Alt alone and Alt+Space go to the frame's menus.
+   Returns whether the message changed; a message number of zero means the key
+   was used up. The frames are those from the key's window up to the desktop.
+   WM_TRANSLATEACCEL is not sent: a window cannot yet decline translation. */
+BOOL lx_pm_translate_key(AnchorBlock *anchor, PQMSG message)
+{
+    static BOOL alt_alone;
+    Window *target = getWindowFromHWND(anchor, message->hwnd);
+    ULONG flags = (ULONG)(uintptr_t)message->mp1, parameter = (ULONG)(uintptr_t)message->mp2;
+    unsigned key = (flags & KC_VIRTUALKEY) ? (parameter >> 16) & 0xffff : 0;
+    if (!target || message->msg != WM_CHAR)
+        return FALSE;
+    Window *frame = target;
+    while (frame && frame != &desktop_window && !isFrameWindow(frame))
+        frame = frame->parent ? frame->parent : frame->owner;
+    if (!frame || frame == &desktop_window)
+        return FALSE;
+    /* Inside a menu, keys are the menu's own. */
+    for (Window *menu = target; menu && menu != &desktop_window; menu = menu->parent)
+        if (menu->menu)
+            return FALSE;
+    if (flags & KC_KEYUP)
+    {
+        Window *bar = frame_menu(frame, FID_MENU);
+        if (key == VK_ALT && alt_alone && bar)
+        {
+            alt_alone = FALSE;
+            menu_from_keyboard(bar, -1);
+        }
+        alt_alone = FALSE;
+        return FALSE;
+    }
+    alt_alone = key == VK_ALT && !(flags & (KC_CTRL | KC_SHIFT));
+    for (Window *owner = frame; owner && owner != &desktop_window;
+         owner = owner->parent ? owner->parent : owner->owner)
+        if (isFrameWindow(owner) && WinTranslateAccel(anchor->hab, owner->hwnd, 0, message))
+            return TRUE;
+    Window *bar = frame_menu(frame, FID_MENU);
+    if (key == VK_F10 && !(flags & (KC_ALT | KC_CTRL | KC_SHIFT)) && bar)
+    {
+        menu_from_keyboard(bar, -1);
+        message->msg = 0;
+        return TRUE;
+    }
+    if (!(flags & KC_ALT) || (flags & KC_CTRL))
+        return FALSE;
+    Window *system = frame_menu(frame, FID_SYSMENU);
+    if ((key == VK_SPACE || (parameter & 0xff) == ' ') && system && system->menu->count)
+    {
+        menu_from_keyboard(system, 0);
+        message->msg = 0;
+        return TRUE;
+    }
+    int letter = key_letter(flags, parameter);
+    for (size_t i = 0; letter && bar && i < bar->menu->count; i++)
+    {
+        const char *mnemonic = bar->menu->items[i].text ? strchr(bar->menu->items[i].text, '~')
+                                                        : NULL;
+        if (mnemonic && toupper((unsigned char)mnemonic[1]) == letter &&
+            menu_item_selectable(&bar->menu->items[i]))
+        {
+            menu_from_keyboard(bar, (int)i);
+            message->msg = 0;
+            return TRUE;
+        }
+    }
+    return FALSE;
 }
 
 BOOL lx_pm_menu_remove(HWND handle, size_t index, BOOL destroy_submenu)
@@ -688,17 +830,52 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
             menu_finish(window);
             return 0;
         }
+        keyboard_menu = TRUE;
+        if ((p & KC_VIRTUALKEY) && (key == VK_LEFT || key == VK_RIGHT))
+        {
+            /* Along the menu bar; from a pulldown, to the bar's next pulldown. */
+            Window *bar = (window->style & MS_ACTIONBAR) ? window
+                                                         : lx_pm_menu_window(menu->active_parent);
+            if (bar && (bar->style & MS_ACTIONBAR) && bar->menu->count)
+            {
+                int count = (int)bar->menu->count, index = bar->menu->selected;
+                int direction = key == VK_RIGHT ? 1 : -1;
+                for (int tries = 0; tries < count; tries++)
+                {
+                    index = (index + direction + count) % count;
+                    if (menu_item_selectable(&bar->menu->items[index]))
+                        break;
+                }
+                if (bar != window)
+                    menu_activate(bar, index);
+                else
+                    menu_select(bar, index);
+            }
+            keyboard_menu = FALSE;
+            return 0;
+        }
         if ((p & KC_VIRTUALKEY) && (key == VK_UP || key == VK_DOWN))
         {
             int direction = key == VK_DOWN ? 1 : -1;
-            if (menu->count)
-                menu_select(window,
-                            (menu->selected + direction + (int)menu->count) % (int)menu->count);
+            if (window->style & MS_ACTIONBAR)
+                menu_activate(window, menu->selected);
+            else
+                for (int tries = 0, index = menu->selected; tries < (int)menu->count; tries++)
+                {
+                    index = (index + direction + (int)menu->count) % (int)menu->count;
+                    if (menu_item_selectable(&menu->items[index]))
+                    {
+                        menu_select(window, index);
+                        break;
+                    }
+                }
+            keyboard_menu = FALSE;
             return 0;
         }
         if ((p & KC_VIRTUALKEY) && (key == VK_ENTER || key == VK_NEWLINE))
         {
             menu_activate(window, menu->selected);
+            keyboard_menu = FALSE;
             return 0;
         }
         if (p & KC_CHAR)
@@ -713,6 +890,7 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
                     break;
                 }
             }
+        keyboard_menu = FALSE;
         return 0;
     }
     if (message == MM_QUERYITEMCOUNT)

@@ -106,21 +106,101 @@ void lx_host_window_get_cycle_policy(LxHostWindow *window, int *eligible, int *m
         *modal = properties && SDL_GetBooleanProperty(properties, "2ine.cycle.modal", false);
 }
 
+static LxHostHit (*hit_test)(void *data, int x, int y);
+
+static SDL_HitTestResult SDLCALL window_hit(SDL_Window *sdl, const SDL_Point *point, void *data)
+{
+    static const SDL_HitTestResult results[] = {
+        [LX_HOST_HIT_NORMAL] = SDL_HITTEST_NORMAL,
+        [LX_HOST_HIT_MOVE] = SDL_HITTEST_DRAGGABLE,
+        [LX_HOST_HIT_SIZE_TOPLEFT] = SDL_HITTEST_RESIZE_TOPLEFT,
+        [LX_HOST_HIT_SIZE_TOP] = SDL_HITTEST_RESIZE_TOP,
+        [LX_HOST_HIT_SIZE_TOPRIGHT] = SDL_HITTEST_RESIZE_TOPRIGHT,
+        [LX_HOST_HIT_SIZE_RIGHT] = SDL_HITTEST_RESIZE_RIGHT,
+        [LX_HOST_HIT_SIZE_BOTTOMRIGHT] = SDL_HITTEST_RESIZE_BOTTOMRIGHT,
+        [LX_HOST_HIT_SIZE_BOTTOM] = SDL_HITTEST_RESIZE_BOTTOM,
+        [LX_HOST_HIT_SIZE_BOTTOMLEFT] = SDL_HITTEST_RESIZE_BOTTOMLEFT,
+        [LX_HOST_HIT_SIZE_LEFT] = SDL_HITTEST_RESIZE_LEFT,
+    };
+    (void)sdl;
+    LxHostWindow *window = data;
+    if (!hit_test || window->fullscreen)
+        return SDL_HITTEST_NORMAL;
+    LxHostHit hit = hit_test(window->data, point->x, point->y);
+    /* Where a program can place its own window (X11), the guest moves it
+       itself, which also works with no window manager running. */
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (hit == LX_HOST_HIT_MOVE && (!driver || SDL_strcmp(driver, "wayland")))
+        return SDL_HITTEST_NORMAL;
+    return (size_t)hit < sizeof results / sizeof *results ? results[hit] : SDL_HITTEST_NORMAL;
+}
+
+void lx_host_window_set_hit_test(LxHostHit (*test)(void *data, int x, int y))
+{
+    hit_test = test;
+}
+
+int lx_host_window_maximize(LxHostWindow *window, int maximized, int *width, int *height)
+{
+    lx_sdl_prepare_renderer();
+    if (!window || window->fullscreen || !SDL_FlushRenderer(window->renderer))
+        return 0;
+    const int was = (SDL_GetWindowFlags(window->window) & SDL_WINDOW_MAXIMIZED) != 0;
+    if (!maximized)
+    {
+        int ok = !was || (SDL_RestoreWindow(window->window) && SDL_SyncWindow(window->window));
+        return activateWindowSurface(window) && was && ok;
+    }
+    int ok = was || (SDL_MaximizeWindow(window->window) && SDL_SyncWindow(window->window));
+    if (!activateWindowSurface(window) || !ok ||
+        !(SDL_GetWindowFlags(window->window) & SDL_WINDOW_MAXIMIZED) ||
+        !SDL_GetWindowSize(window->window, width, height) || *width <= 0 || *height <= 0)
+        return 0;
+    window->host_width = *width;
+    window->host_height = *height;
+    return 1;
+}
+
+static LxHostWindow *all_windows;
+
+/* Whether owned windows are popups of their owner. */
+static int owned_popups(void)
+{
+    const char *driver = SDL_GetCurrentVideoDriver();
+    const char *forced = SDL_getenv("TWOINE_HOST_POPUPS");
+    return forced ? SDL_strcmp(forced, "0") != 0 : driver && !SDL_strcmp(driver, "wayland");
+}
+
 LxHostWindow *lx_host_window_create(const char *title, int x, int y, int width, int height,
                                     void *data)
+{
+    return lx_host_window_create_owned(NULL, title, x, y, width, height, data);
+}
+
+LxHostWindow *lx_host_window_create_owned(LxHostWindow *owner, const char *title, int x, int y,
+                                          int width, int height, void *data)
 {
     lx_sdl_prepare_renderer();
     LxHostWindow *window = calloc(1, sizeof *window);
     if (!window)
         return NULL;
+    if (owner && owner->window && owned_popups())
+        window->owner = owner;
+    window->next = all_windows;
+    all_windows = window;
     window->data = data;
     window->dirty = 1;
     window->x = x;
     window->y = y;
     window->width = width;
     window->height = height;
-    window->window = SDL_CreateWindow(title ? title : "", width, height,
-                                      SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE);
+    window->window =
+        window->owner
+            ? SDL_CreatePopupWindow(window->owner->window, x - window->owner->x,
+                                    y - window->owner->y, width, height,
+                                    SDL_WINDOW_HIDDEN | SDL_WINDOW_POPUP_MENU)
+            : SDL_CreateWindow(title ? title : "", width, height,
+                               SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE);
     if (!window->window)
         goto failed;
     if (!SDL_SetPointerProperty(SDL_GetWindowProperties(window->window), LX_SDL_WINDOW_PROPERTY,
@@ -146,7 +226,11 @@ LxHostWindow *lx_host_window_create(const char *title, int x, int y, int width, 
         !SDL_RenderClear(window->renderer))
         goto failed;
     SDL_StartTextInput(window->window);
-    SDL_SetWindowPosition(window->window, x, y);
+    if (!window->owner)
+    {
+        SDL_SetWindowHitTest(window->window, window_hit, window);
+        SDL_SetWindowPosition(window->window, x, y);
+    }
     return window;
 failed:
     lx_host_window_destroy(window);
@@ -158,13 +242,36 @@ void lx_host_window_destroy(LxHostWindow *window)
     lx_sdl_prepare_renderer();
     if (!window)
         return;
+    for (LxHostWindow **link = &all_windows; *link; link = &(*link)->next)
+        if (*link == window)
+        {
+            *link = window->next;
+            break;
+        }
+    /* The display server removes a window's popups with it. Each keeps its
+       record, which its own owner in the guest still holds, but has nothing
+       left to draw on. */
+    for (LxHostWindow *popup = all_windows; popup; popup = popup->next)
+        if (popup->owner == window && popup->window)
+        {
+            lx_desktop_forget(popup->window);
+            SDL_DestroyTexture(popup->video_texture);
+            SDL_DestroyTexture(popup->texture);
+            SDL_DestroyRenderer(popup->renderer);
+            SDL_DestroyWindow(popup->window);
+            popup->video_texture = popup->texture = NULL;
+            popup->renderer = NULL;
+            popup->window = NULL;
+            popup->owner = NULL;
+        }
     if (window->capture_control)
     {
         lx_host_window_set_capture(window, 0);
         lx_window_chrome_destroy(window->chrome);
         LxSdlControlledWindows--;
     }
-    lx_desktop_forget(window->window);
+    if (window->window)
+        lx_desktop_forget(window->window);
     SDL_DestroyTexture(window->video_texture);
     SDL_DestroyTexture(window->texture);
     SDL_DestroyRenderer(window->renderer);
@@ -196,10 +303,32 @@ int lx_host_window_position(LxHostWindow *window, int x, int y, int width, int h
     lx_sdl_prepare_renderer();
     if (width <= 0 || height <= 0 || !SDL_FlushRenderer(window->renderer))
         return 0;
-    if (!window->fullscreen &&
-        !(SDL_SetWindowPosition(window->window, x, y) &&
-          SDL_SetWindowSize(window->window, width, height) && SDL_SyncWindow(window->window)))
-        return 0;
+    /* A size the window manager chose is not sent back to it: while the user
+       drags an edge, that would undo sizes it has given since. */
+    const int host_sized = width == window->host_width && height == window->host_height;
+    if (!host_sized)
+        window->host_width = window->host_height = 0;
+    if (!window->fullscreen)
+    {
+        /* A display server may refuse a position (Wayland places windows
+           itself) or be slow to confirm a change. Neither is a reason to keep
+           a render target of the wrong size: the guest has been laid out for
+           the size it asked for. A window is moved only to a new place and
+           sized only to a new size, so nothing the window manager has just
+           done is undone. */
+        int current_width = 0, current_height = 0;
+        SDL_GetWindowSize(window->window, &current_width, &current_height);
+        if (x != window->x || y != window->y)
+        {
+            if (window->owner)
+                SDL_SetWindowPosition(window->window, x - window->owner->x, y - window->owner->y);
+            else
+                SDL_SetWindowPosition(window->window, x, y);
+        }
+        if (!host_sized && (current_width != width || current_height != height))
+            SDL_SetWindowSize(window->window, width, height);
+        SDL_SyncWindow(window->window);
+    }
     if (!activateWindowSurface(window))
         return 0;
     if (width != window->width || height != window->height)

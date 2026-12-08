@@ -142,6 +142,16 @@ BOOL processHostEvent(AnchorBlock *anchor, const LxHostEvent *event)
         /* The host already focused this window. Requesting that again would
            answer each focus event with another, which never settles while two
            windows have raises in flight. */
+        /* Not every display server says when a minimized window is brought
+           back (Wayland does not); the focus it then gets does. */
+        if (isFrameWindow(win) && (win->style & WS_MINIMIZED))
+        {
+            const HWND frame = win->hwnd;
+            WinSetWindowPos(frame, HWND_TOP, 0, 0, 0, 0, SWP_RESTORE);
+            win = getWindowFromHWND(anchor, frame);
+            if (!win)
+                return TRUE;
+        }
         lxPmHostFocusReport = TRUE;
         WinSetActiveWindow(HWND_DESKTOP, win->hwnd);
         if (!WinQueryFocus(HWND_DESKTOP))
@@ -190,8 +200,10 @@ BOOL processHostEvent(AnchorBlock *anchor, const LxHostEvent *event)
                                     win->w, win->h);
             return FALSE;
         }
-        return WinSetWindowPos(win->hwnd, HWND_TOP, win->x, win->y, event->width, event->height,
-                               SWP_SIZE | SWP_NOADJUST);
+        /* The host sizes a window from its top left corner, PM from its bottom
+           left: the top edge stays where it is. */
+        return WinSetWindowPos(win->hwnd, HWND_TOP, win->x, win->y + win->h - event->height,
+                               event->width, event->height, SWP_SIZE | SWP_MOVE | SWP_NOADJUST);
     }
     if (event->type != LX_HOST_EVENT_MOTION && event->type != LX_HOST_EVENT_BUTTON_DOWN &&
         event->type != LX_HOST_EVENT_BUTTON_UP)

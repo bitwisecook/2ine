@@ -57,6 +57,16 @@ BOOL prepareFrameState(Window *window, SWP *position)
             position->cx = window->parent->w;
             position->cy = window->parent->h;
             position->fl |= SWP_MOVE | SWP_SIZE;
+            /* A window manager decides what maximized is: the display less
+               its own panels. The window's top edge is the display's. */
+            int width, height;
+            if (window->parent == &desktop_window &&
+                lx_host_window_maximize(window->heavy.window, TRUE, &width, &height))
+            {
+                position->cx = width;
+                position->cy = height;
+                position->y = window->parent->h - height;
+            }
         }
         else if (window->parent != &desktop_window)
         {
@@ -73,6 +83,8 @@ BOOL prepareFrameState(Window *window, SWP *position)
     {
         if (window->parent == &desktop_window && (window->style & WS_MINIMIZED))
             lx_host_window_minimize(window->heavy.window, FALSE);
+        else if (window->parent == &desktop_window)
+            lx_host_window_maximize(window->heavy.window, FALSE, NULL, NULL);
         if (!(position->fl & SWP_MOVE))
         {
             position->x = (SHORT)WinQueryWindowUShort(window->hwnd, QWS_XRESTORE);
@@ -118,8 +130,57 @@ BOOL frameResizable(const Window *window)
     return isFrameWindow(window) && (window->style & FS_SIZEBORDER) != 0;
 }
 
+static LONG frame_title_height(Window *window);
+
+/* The window manager moves a frame by its guest title bar and sizes it by its
+   guest sizing border; see lx_host_window_set_hit_test. */
+static LxHostHit frame_hit(void *data, int x, int host_y)
+{
+    Window *frame = data;
+    AnchorBlock *anchor = getAnchorBlockNoHAB();
+    if (!anchor || !frame || getWindowFromHWND(anchor, frame->hwnd) != frame ||
+        !isFrameWindow(frame) || !frameGuestChrome(frame) || frame->destroying ||
+        (frame->style & (WS_MINIMIZED | WS_MAXIMIZED)) || WinQueryCapture(HWND_DESKTOP))
+        return LX_HOST_HIT_NORMAL;
+    const LONG y = frame->h - 1 - host_y;
+    if (x < 0 || y < 0 || x >= frame->w || y >= frame->h)
+        return LX_HOST_HIT_NORMAL;
+    if (frameResizable(frame))
+    {
+        /* A corner reaches along both edges as far as a title bar is high. */
+        const POINTL border = frameBorderSize(frame);
+        const LONG corner = frame_title_height(frame) + border.y;
+        const BOOL left = x < border.x, right = x >= frame->w - border.x;
+        const BOOL bottom = y < border.y, top = y >= frame->h - border.y;
+        if (left || right || bottom || top)
+        {
+            const BOOL near_left = x < corner, near_right = x >= frame->w - corner;
+            const BOOL near_bottom = y < corner, near_top = y >= frame->h - corner;
+            if (near_top && near_left)
+                return LX_HOST_HIT_SIZE_TOPLEFT;
+            if (near_top && near_right)
+                return LX_HOST_HIT_SIZE_TOPRIGHT;
+            if (near_bottom && near_left)
+                return LX_HOST_HIT_SIZE_BOTTOMLEFT;
+            if (near_bottom && near_right)
+                return LX_HOST_HIT_SIZE_BOTTOMRIGHT;
+            return top      ? LX_HOST_HIT_SIZE_TOP
+                   : bottom ? LX_HOST_HIT_SIZE_BOTTOM
+                   : left   ? LX_HOST_HIT_SIZE_LEFT
+                            : LX_HOST_HIT_SIZE_RIGHT;
+        }
+    }
+    for (Window *child = frame->children; child; child = child->sibling)
+        if (child->id == FID_TITLEBAR && (child->style & WS_VISIBLE) &&
+            !frameControlSuppressed(child) && x >= child->x && x < child->x + child->w &&
+            y >= child->y && y < child->y + child->h)
+            return LX_HOST_HIT_MOVE;
+    return LX_HOST_HIT_NORMAL;
+}
+
 void applyHostWindowChrome(Window *window)
 {
+    lx_host_window_set_hit_test(frame_hit);
     if (window && window->parent == &desktop_window)
     {
         if (!strcmp(window->window_class_name, "#4"))

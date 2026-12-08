@@ -23,6 +23,13 @@ const char *lx_host_video_error(void);
 uint64_t lx_host_video_ticks_ms(void);
 LxHostWindow *lx_host_window_create(const char *title, int x, int y, int width, int height,
                                     void *data);
+/* A window that belongs to another, such as a menu that drops from it. Where
+   the display server places top-level windows itself (Wayland), this is the
+   only kind of window that appears at a chosen place: it is kept at its
+   position relative to the owner. Elsewhere, and with no owner, it is the same
+   as lx_host_window_create. It does not outlive its owner on screen. */
+LxHostWindow *lx_host_window_create_owned(LxHostWindow *owner, const char *title, int x, int y,
+                                          int width, int height, void *data);
 void lx_host_window_destroy(LxHostWindow *window);
 void *lx_host_window_data(LxHostWindow *window);
 int lx_host_window_position(LxHostWindow *window, int x, int y, int width, int height);
@@ -34,6 +41,31 @@ int lx_host_window_is_fullscreen(LxHostWindow *window);
 void lx_host_window_show(LxHostWindow *window);
 void lx_host_window_hide(LxHostWindow *window);
 int lx_host_window_minimize(LxHostWindow *window, int minimized);
+/* Ask the window manager to maximize the window, or to end that. Returns
+   whether it did; a maximized window's size is then stored, and is the size
+   to give lx_host_window_position. With no window manager to ask, the caller
+   sizes the window itself. */
+int lx_host_window_maximize(LxHostWindow *window, int maximized, int *width, int *height);
+/* What a point of a window is for the window manager. A display server that
+   lets no program move or size its own window (Wayland) moves and sizes it for
+   the pointer over these areas; the window gets no button press there. Where
+   a program places its own window, a move area is left to the program. */
+typedef enum
+{
+    LX_HOST_HIT_NORMAL,
+    LX_HOST_HIT_MOVE,
+    LX_HOST_HIT_SIZE_TOPLEFT,
+    LX_HOST_HIT_SIZE_TOP,
+    LX_HOST_HIT_SIZE_TOPRIGHT,
+    LX_HOST_HIT_SIZE_RIGHT,
+    LX_HOST_HIT_SIZE_BOTTOMRIGHT,
+    LX_HOST_HIT_SIZE_BOTTOM,
+    LX_HOST_HIT_SIZE_BOTTOMLEFT,
+    LX_HOST_HIT_SIZE_LEFT
+} LxHostHit;
+/* The test receives the window's data and a point from its top left corner.
+   It runs while host events are collected. One test serves every window. */
+void lx_host_window_set_hit_test(LxHostHit (*test)(void *data, int x, int y));
 int lx_host_window_title(LxHostWindow *window, const char *title);
 int lx_host_window_border(LxHostWindow *window, int bordered);
 int lx_host_window_resizable(LxHostWindow *window, int resizable);

@@ -162,6 +162,21 @@ ULONG WinQueryTaskSizePos(HANDLE hab, ULONG session, PSWP position)
             break;
         }
     lx_host_monitor_unlock(mutex);
+    if (!window && !session)
+    {
+        /* The calling session has shown no window yet: recommend where its
+           first one goes, as the shell does for FCF_SHELLPOSITION. A program
+           passes these values, flags included, to WinSetWindowPos. */
+        const LONG screen_width = WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN);
+        const LONG screen_height = WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);
+        memset(position, 0, sizeof *position);
+        position->fl = SWP_SIZE | SWP_MOVE | SWP_SHOW | SWP_ACTIVATE;
+        position->cx = screen_width * 5 / 8;
+        position->cy = screen_height * 5 / 8;
+        position->x = screen_width / 8;
+        position->y = screen_height / 4;
+        return NO_ERROR;
+    }
     if (!window)
         return ERROR_SMG_SESSION_NOT_FOUND;
     return WinQueryWindowPos(window, position) ? NO_ERROR : ERROR_SMG_NO_TARGET_WINDOW;

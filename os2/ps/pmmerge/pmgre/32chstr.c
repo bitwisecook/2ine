@@ -116,13 +116,19 @@ static LONG draw_text(HPS handle, LONG count, PCH text, PRECTL rect, LONG foregr
         free(lengths);
         return 0;
     }
-    LONG used = 0;
+    /* The character after the first single tilde is the mnemonic: the tilde is
+       not drawn and the character is underlined. */
+    LONG used = 0, mnemonic = -1;
     for (LONG i = 0; i < count; i++)
     {
         if ((flags & DT_MNEMONIC) && text[i] == '~' && i + 1 < count)
         {
             if (text[i + 1] != '~')
+            {
+                if (mnemonic < 0)
+                    mnemonic = used;
                 continue;
+            }
             i++;
         }
         copy[used++] = text[i];
@@ -206,11 +212,26 @@ static LONG draw_text(HPS handle, LONG count, PCH text, PRECTL rect, LONG foregr
                     result = 0;
             }
             POINTL point = {x, top - line * height - metrics.ascent};
-            if (!lx_pm_text(handle, &point, lengths[line], copy + starts[line],
-                            (flags & DT_TEXTATTRS) ? ps->primitive_color[PRIM_CHAR - 1]
-                                                   : foreground,
+            const LONG color =
+                (flags & DT_TEXTATTRS) ? ps->primitive_color[PRIM_CHAR - 1] : foreground;
+            if (!lx_pm_text(handle, &point, lengths[line], copy + starts[line], color,
                             clip ? rect : NULL))
                 result = 0;
+            if (mnemonic >= starts[line] && mnemonic < starts[line] + lengths[line])
+            {
+                LONG left = x;
+                for (LONG i = starts[line]; i < mnemonic; i++)
+                {
+                    int advance = lx_host_font_advance(font, lx_pm_codepoint((uint8)copy[i]));
+                    left += (advance > 0 ? advance : 0) + extra;
+                }
+                int advance = lx_host_font_advance(font, lx_pm_codepoint((uint8)copy[mnemonic]));
+                RECTL underline = {left, point.y - 2, left + (advance > 0 ? advance : 0),
+                                   point.y - 1};
+                if ((!clip || WinIntersectRect(0, &underline, &underline, rect)) &&
+                    !WinFillRect(handle, &underline, color))
+                    result = 0;
+            }
         }
     }
     free(widths);
