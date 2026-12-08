@@ -244,8 +244,13 @@ HWND WinCreateWindow(HWND hwndParent, PSZ pszClass, PSZ pszName, ULONG flStyle, 
 
     if (hwndParent == HWND_DESKTOP)
     {
-        win->heavy.window = lx_host_window_create(text, x, (desktop_window.h - y) - cy,
-                                                  cx > 0 ? cx : 1, cy > 0 ? cy : 1, win);
+        /* A menu belongs to the window it drops from. */
+        LxHostWindow *owning =
+            owner && !strcmp(winclass->name, "#4") && owner != &desktop_window ? owner->heavy.window
+                                                                               : NULL;
+        win->heavy.window =
+            lx_host_window_create_owned(owning, text, x, (desktop_window.h - y) - cy,
+                                        cx > 0 ? cx : 1, cy > 0 ? cy : 1, win);
         if (!win->heavy.window)
         {
             free(text);
@@ -376,8 +381,15 @@ HWND WinCreateStdWindow(HWND hwndParent, ULONG flStyle, PULONG pflCreateFlags, P
     }
 
     FRAMECDATA fcd = {sizeof(FRAMECDATA), *pflCreateFlags, hmod, idResources};
-    HWND retval = WinCreateWindow(hwndParent, (PSZ)WC_FRAME, pszTitle, flStyle, 0, 0, 0, 0,
-                                  NULLHANDLE, HWND_TOP, idResources, &fcd, NULL);
+    /* The shell places and sizes a top-level frame that asks for it; any other
+       frame starts empty and is placed by the program. */
+    SWP place = {0};
+    if ((*pflCreateFlags & FCF_SHELLPOSITION) && (!hwndParent || hwndParent == HWND_DESKTOP) &&
+        WinQueryTaskSizePos(NULLHANDLE, 0, &place))
+        memset(&place, 0, sizeof place);
+    HWND retval = WinCreateWindow(hwndParent, (PSZ)WC_FRAME, pszTitle, flStyle, place.x, place.y,
+                                  place.cx, place.cy, NULLHANDLE, HWND_TOP, idResources, &fcd,
+                                  NULL);
     if (!retval)
     {
         return NULLHANDLE;
@@ -395,6 +407,9 @@ HWND WinCreateStdWindow(HWND hwndParent, ULONG flStyle, PULONG pflCreateFlags, P
         AnchorBlock *anchor = getAnchorBlockNoHAB();
         Window *frame = getWindowFromHWND(anchor, retval);
         frame->last_focus = clientwin;
+        /* A frame that already has its size was laid out before its client existed. */
+        if (frame->w > 0 && frame->h > 0)
+            formatFrame(frame);
         if (phwndClient)
         {
             *phwndClient = clientwin;

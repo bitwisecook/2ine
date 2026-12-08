@@ -129,7 +129,13 @@ static void event_from_sdl(const SDL_Event *input, LxHostEvent *event)
                 if (window)
                 {
                     window->dirty = 1;
-                    if (!window->fullscreen && !window->restoring)
+                    /* A popup's position is its owner's business. Wayland
+                       tells no window where it is: what arrives there is the
+                       origin of the window's display, which would send the
+                       guest's idea of its window to a screen corner. */
+                    const char *driver = SDL_GetCurrentVideoDriver();
+                    if (!window->fullscreen && !window->restoring && !window->owner &&
+                        (!driver || SDL_strcmp(driver, "wayland")))
                     {
                         event->type = LX_HOST_EVENT_MOVED;
                         SDL_GetWindowPosition(moved, &window->x, &window->y);
@@ -331,6 +337,23 @@ static void event_from_sdl(const SDL_Event *input, LxHostEvent *event)
                     window->suppress_enter = 0;
                 event->type = LX_HOST_EVENT_OTHER;
             }
+        }
+        if (event->type == LX_HOST_EVENT_RESIZED)
+        {
+            /* A user sizing the window queues many sizes; only the window's
+               present size is worth laying out for. */
+            int width, height;
+            if (SDL_GetWindowSize(window->window, &width, &height) && width > 0 && height > 0)
+            {
+                event->width = width;
+                event->height = height;
+            }
+            window->host_width = event->width;
+            window->host_height = event->height;
+            /* The renderer takes up a window's new size as this event is
+               collected. A picture presented before that, for instance right
+               after leaving the maximized state, was placed for the old size. */
+            window->dirty = 1;
         }
         if (event->type == LX_HOST_EVENT_RESIZED && (window->fullscreen || window->restoring))
         {

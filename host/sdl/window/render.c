@@ -56,7 +56,14 @@ int lx_host_window_present(LxHostWindow *window)
         return 1;
     if (!SDL_SetRenderTarget(window->renderer, NULL))
         return 0;
-    int ok = SDL_RenderTexture(window->renderer, window->texture, NULL, NULL) &&
+    /* Drawn at its own size from the top left corner: a window that is between
+       sizes shows part of the picture, never a stretched one. */
+    const SDL_FRect area = {0, 0, (float)window->width, (float)window->height};
+    int ok = (window->fullscreen
+                  ? SDL_RenderTexture(window->renderer, window->texture, NULL, NULL)
+                  : SDL_SetRenderDrawColor(window->renderer, 0, 0, 0, SDL_ALPHA_OPAQUE) &&
+                        SDL_RenderClear(window->renderer) &&
+                        SDL_RenderTexture(window->renderer, window->texture, NULL, &area)) &&
              SDL_RenderPresent(window->renderer);
     int restored = SDL_SetRenderTarget(window->renderer, window->texture);
     if (ok && restored)

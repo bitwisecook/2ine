@@ -19,6 +19,12 @@ struct LxHostWindow
     void *data;
     int x, y;
     int width, height;
+    /* The owner of a popup, whose position is kept relative to it, and the
+       list of all windows. */
+    struct LxHostWindow *owner, *next;
+    /* The size the window manager last gave the window, while the guest has
+       not asked for another one. */
+    int host_width, host_height;
     int dirty;
     int fullscreen;
     int startup_checked;
